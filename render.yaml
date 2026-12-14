@@ -1,0 +1,37 @@
+# SteelGuard AI on Render.
+#
+# The trained CNN (model/steel_defect_model.keras, 17 MB) is committed to the
+# repository, so the deploy ships the real weights and nothing is retrained.
+#
+# MEMORY: loading TensorFlow 2.16 plus the CNN costs ~510 MB idle and ~550 MB
+# while serving a Grad-CAM request (measured in the dev workspace). Render's
+# `free` (512 MB) and `0.5c-512mb` (512 MB, $7/mo) instances cannot hold that and
+# the worker is OOM-killed. This blueprint therefore requests `1c-2g`
+# (1 CPU / 2 GB, $25/mo), the smallest plan with headroom.
+#
+# Gunicorn runs a single worker (TensorFlow is memory-heavy); threads handle
+# concurrent uploads.
+
+services:
+  - type: web
+    name: steelguard-ai
+    runtime: python
+    plan: 1c-2g
+    region: oregon
+    branch: main
+    buildCommand: pip install --upgrade pip && pip install -r requirements.txt
+    startCommand: gunicorn app:app --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 180 --access-logfile -
+    healthCheckPath: /healthz
+    autoDeployTrigger: commit
+    envVars:
+      # Fully qualified version, as Render requires.
+      - key: PYTHON_VERSION
+        value: "3.11.9"
+      # Load the CNN at boot so /healthz proves the real model works before
+      # traffic arrives, and the first visitor does not pay the import cost.
+      - key: STEELGUARD_WARM_MODEL
+        value: "1"
+      - key: TF_CPP_MIN_LOG_LEVEL
+        value: "3"
+      # The model file is in the repo; leave STEELGUARD_MODEL_URL unset. Set it
+      # only if you keep binaries out of Git (see docs/DEPLOYMENT.md).

@@ -1,0 +1,64 @@
+{
+  "validation_samples": 2514,
+  "validation_loss": 0.5429,
+  "validation_binary_accuracy": 0.8438,
+  "exact_match_accuracy": 0.5036,
+  "macro_f1": 0.5005,
+  "threshold": 0.5,
+  "per_class": {
+    "1": {
+      "precision": 0.2694,
+      "recall": 0.8859,
+      "f1_score": 0.4132,
+      "support": 184
+    },
+    "2": {
+      "precision": 0.293,
+      "recall": 0.92,
+      "f1_score": 0.4444,
+      "support": 50
+    },
+    "3": {
+      "precision": 0.6811,
+      "recall": 0.8689,
+      "f1_score": 0.7637,
+      "support": 1030
+    },
+    "4": {
+      "precision": 0.2441,
+      "recall": 0.8654,
+      "f1_score": 0.3808,
+      "support": 156
+    }
+  },
+  "evaluated_at": "2026-12-14T16:25:17+00:00",
+  "class_weights": {
+    "1": 13.101,
+    "2": 20.0,
+    "3": 1.4403,
+    "4": 14.5876
+  },
+  "dataset": {
+    "name": "Severstal Steel Defect Detection",
+    "total_images": 12568,
+    "train_images": 10054,
+    "validation_images": 2514,
+    "clean_images": 5902,
+    "class_counts": {
+      "1": 897,
+      "2": 247,
+      "3": 5150,
+      "4": 801
+    },
+    "image_size": [
+      128,
+      128
+    ],
+    "labels": "multi-label (4 independent classes)",
+    "validation_split": 0.2
+  },
+  "epochs_trained": 11,
+  "trained_at": "2026-12-14T16:25:17+00:00",
+  "model_name": "SteelGuard CNN",
+  "model_file": "steel_defect_model.keras"
+}

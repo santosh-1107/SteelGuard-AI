@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SteelGuard AI — Steel Defect Detection</title>
+  <link
+    href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+    rel="stylesheet"
+    integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH"
+    crossorigin="anonymous"
+  />
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+</head>
+<body>
+  <div class="page-glow" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="container-xl d-flex align-items-center justify-content-between gap-3">
+      <a class="brand" href="/">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+            <path d="M12 2.5 20 6v6.2c0 4.6-3.2 7.9-8 9.3-4.8-1.4-8-4.7-8-9.3V6l8-3.5Z" />
+            <path d="m8.6 11.8 2.4 2.4 4.4-4.6" />
+          </svg>
+        </span>
+        <span>
+          <span class="brand-name">SteelGuard <em>AI</em></span>
+          <span class="brand-sub">AI-Powered Steel Defect Detection</span>
+        </span>
+      </a>
+      <div class="status-chip {{ 'is-ready' if model_ready else 'is-missing' }}" id="statusChip">
+        <span class="status-dot"></span>
+        <span id="statusText">{{ 'Model ready' if model_ready else 'Model not trained' }}</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container-xl py-4 py-lg-5">
+    <section class="hero">
+      <div>
+        <p class="eyebrow">SURFACE INSPECTION WORKSPACE</p>
+        <h1>Find surface defects<br /><span>before they ship.</span></h1>
+        <p class="hero-copy">
+          Upload a steel strip image. A custom convolutional network, trained
+          from scratch on Severstal annotations, scores all four defect classes.
+        </p>
+      </div>
+      <dl class="hero-stats">
+        <div>
+          <dt>Input</dt><dd>128 × 128 × 3</dd>
+        </div>
+        <div>
+          <dt>Classes</dt><dd>4 · multi-label</dd>
+        </div>
+        <div>
+          <dt>Held-out acc.</dt>
+          <dd id="heroAccuracy">
+            {% if metrics %}{{ (metrics.validation_binary_accuracy * 100) | round(1) }}%{% else %}—{% endif %}
+          </dd>
+        </div>
+      </dl>
+    </section>
+
+    {% if not model_ready %}
+    <div class="alert-banner" role="alert">
+      <strong>No trained model yet.</strong>
+      Run <code>python train.py</code> to create
+      <code>model/steel_defect_model.keras</code>, then reload this page.
+    </div>
+    {% endif %}
+
+    <div class="row g-4">
+      <div class="col-lg-5">
+        <section class="panel h-100">
+          <div class="panel-head">
+            <div>
+              <h2>Image intake</h2>
+              <p>JPG, JPEG or PNG · up to 12 MB</p>
+            </div>
+            <span class="tag">STEP 01</span>
+          </div>
+
+          <label class="dropzone" id="dropzone" for="imageInput">
+            <input id="imageInput" type="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png" hidden />
+            <div class="dropzone-empty" id="dropzoneEmpty">
+              <span class="upload-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+                  <path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5" />
+                  <path d="M4 15v3.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V15" />
+                </svg>
+              </span>
+              <strong>Drop a steel surface image</strong>
+              <span>or <u>browse files</u> from your computer</span>
+            </div>
+            <img id="previewImage" class="preview-image" alt="Selected steel surface preview" hidden />
+          </label>
+
+          <div class="file-row" id="fileRow" hidden>
+            <div class="file-meta">
+              <strong id="fileName">image.jpg</strong>
+              <span id="fileSize">0 KB</span>
+            </div>
+            <button class="btn-ghost" type="button" id="removeImage">Remove</button>
+          </div>
+
+          <button class="btn-analyze" type="button" id="analyzeButton" disabled>
+            <span class="spinner" aria-hidden="true"></span>
+            <span class="btn-label">Analyze image</span>
+          </button>
+          <p class="field-error" id="uploadError" role="alert" hidden></p>
+          <p class="hint">Images are resized to 128 × 128 and scaled to 0–1, exactly as during training.</p>
+        </section>
+      </div>
+
+      <div class="col-lg-7">
+        <section class="panel h-100" aria-live="polite">
+          <div class="panel-head">
+            <div>
+              <h2>Prediction results</h2>
+              <p>Live output from the custom CNN</p>
+            </div>
+            <span class="tag">STEP 02</span>
+          </div>
+
+          <div class="result-empty" id="resultEmpty">
+            <span class="empty-mark" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                <path d="M3 12h3l2.2-6 3.4 12L14.6 9l1.9 3H21" />
+              </svg>
+            </span>
+            <strong>Awaiting an inspection</strong>
+            <p>Add an image and run the analysis to see the overall verdict and a score for each defect class.</p>
+          </div>
+
+          <div id="resultContent" hidden>
+            <div class="verdict" id="verdictCard">
+              <span class="verdict-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                  <path d="M12 9v4m0 3h.01" />
+                  <path d="M10.3 3.9 2.5 17.4A2 2 0 0 0 4.2 20h15.6a2 2 0 0 0 1.7-2.6L13.7 3.9a2 2 0 0 0-3.4 0Z" />
+                </svg>
+              </span>
+              <div>
+                <span class="verdict-label">OVERALL RESULT</span>
+                <h3 id="verdictTitle">No Defect</h3>
+                <p id="verdictNote">All class scores are below the 0.5 threshold.</p>
+              </div>
+            </div>
+
+            <ul class="class-list" id="classList"></ul>
+
+            <div class="cam-panel" id="camPanel" hidden>
+              <div class="cam-head">
+                <div>
+                  <b>Grad-CAM explanation</b>
+                  <span id="camCaption">Class 3</span>
+                </div>
+                <span class="tag">conv_3</span>
+              </div>
+
+              <div class="cam-tabs" id="camTabs" role="group" aria-label="Choose a class to explain"></div>
+
+              <div class="cam-compare">
+                <figure>
+                  <img id="camOriginal" alt="Uploaded steel surface" />
+                  <figcaption>Original</figcaption>
+                </figure>
+                <figure>
+                  <img id="camOverlay" alt="Grad-CAM heatmap over the uploaded steel surface" />
+                  <figcaption>Grad-CAM overlay</figcaption>
+                </figure>
+              </div>
+              <p class="cam-note" id="camNote">
+                Warmer areas contributed more to this class score. This is an
+                attention map, not a defect segmentation mask.
+              </p>
+            </div>
+
+            <div class="result-footer">
+              <span id="inferenceTime">—</span>
+              <span id="thresholdNote">Per-class thresholds</span>
+              <span id="analyzedFile"></span>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <section class="panel training-panel">
+      <div class="panel-head">
+        <div>
+          <h2>Training information</h2>
+          <p>How the CNN was built and how it scored on held-out data</p>
+        </div>
+        <span class="tag">MODEL CARD</span>
+      </div>
+
+      <div class="row g-4">
+        <div class="col-lg-6">
+          <h3 class="micro-title">Architecture</h3>
+          <ol class="layer-list">
+            <li><span>Input</span><b>128 × 128 × 3</b></li>
+            <li><span>Conv2D</span><b>32 filters · ReLU</b></li>
+            <li><span>MaxPooling2D</span><b>2 × 2</b></li>
+            <li><span>Conv2D</span><b>64 filters · ReLU</b></li>
+            <li><span>MaxPooling2D</span><b>2 × 2</b></li>
+            <li><span>Conv2D</span><b>128 filters · ReLU</b></li>
+            <li><span>MaxPooling2D</span><b>2 × 2</b></li>
+            <li><span>Flatten → Dense</span><b>128 · ReLU · Dropout 0.5</b></li>
+            <li><span>Output</span><b>4 · Sigmoid</b></li>
+          </ol>
+          <p class="hint">
+            Built from random initialization — no pretrained weights. Optimizer Adam,
+            loss binary crossentropy, up to 15 epochs with early stopping.
+          </p>
+        </div>
+
+        <div class="col-lg-6">
+          <h3 class="micro-title">Dataset &amp; evaluation</h3>
+          {% if metrics and metrics.dataset %}
+          <div class="metric-grid">
+            <div class="metric"><span>Dataset</span><b>{{ metrics.dataset.total_images }} images</b><small>training set</small></div>
+            <div class="metric"><span>Held-out set</span><b>{{ metrics.validation_samples }} images</b><small>early stopping + tuning</small></div>
+            <div class="metric"><span>Binary accuracy</span><b>{{ (metrics.validation_binary_accuracy * 100) | round(1) }}%</b><small>threshold 0.5</small></div>
+            <div class="metric"><span>Macro F1</span><b>{{ (metrics.macro_f1 * 100) | round(1) }}%</b><small>at 0.5 threshold</small></div>
+          </div>
+          <table class="table class-table">
+            <thead>
+              <tr><th>Class</th><th>Precision</th><th>Recall</th><th>F1</th><th>Support</th></tr>
+            </thead>
+            <tbody>
+              {% for class_id, values in metrics.per_class.items() %}
+              <tr>
+                <td>Class {{ class_id }}</td>
+                <td>{{ (values.precision * 100) | round(1) }}%</td>
+                <td>{{ (values.recall * 100) | round(1) }}%</td>
+                <td>{{ (values.f1_score * 100) | round(1) }}%</td>
+                <td>{{ values.support }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+          {% else %}
+          <p class="hint">Train the model to populate real evaluation numbers.</p>
+          {% endif %}
+
+          <div class="plots">
+            <figure>
+              <img src="{{ url_for('static', filename='images/training_accuracy.png') }}" alt="Training and validation accuracy by epoch" />
+              <figcaption>Accuracy per epoch</figcaption>
+            </figure>
+            <figure>
+              <img src="{{ url_for('static', filename='images/training_loss.png') }}" alt="Training and validation loss by epoch" />
+              <figcaption>Loss per epoch</figcaption>
+            </figure>
+            <figure>
+              <img src="{{ url_for('static', filename='images/precision_recall.png') }}" alt="Precision-recall curves for the four defect classes with tuned operating points" />
+              <figcaption>Precision-recall by class</figcaption>
+            </figure>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="page-footer">
+      SteelGuard AI · custom CNN · Severstal Steel Defect Detection dataset
+    </footer>
+  </main>
+
+  <script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+</html>

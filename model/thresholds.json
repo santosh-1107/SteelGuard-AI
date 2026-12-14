@@ -1,0 +1,17 @@
+{
+  "thresholds": {
+    "1": 0.85,
+    "2": 0.9,
+    "3": 0.55,
+    "4": 0.81
+  },
+  "default_threshold": 0.5,
+  "metric": "best per-class F1 on the held-out validation set",
+  "validation_images": 2514,
+  "baseline_macro_f1": 0.5005,
+  "tuned_macro_f1": 0.6275,
+  "macro_f1_gain": 0.1269,
+  "tuned_at": "2026-12-14T16:37:59+00:00",
+  "model_file": "steel_defect_model.keras",
+  "dataset": "/home/ubuntu/datasets/severstal"
+}
