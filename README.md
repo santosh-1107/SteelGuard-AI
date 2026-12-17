@@ -71,7 +71,6 @@ SteelGuard-AI/
 │   └── AUDIT.md               # final audit findings
 ├── tests/
 │   └── test_pipeline.py
-├── artifacts/                 # screenshots from the browser check
 ├── app.py                     # Flask app
 ├── train.py                   # training entry point
 ├── requirements.txt
@@ -146,8 +145,6 @@ python -m pytest tests -q
 One honest note: at 128 × 128 the attention is broad rather than tightly pinned
 to the annotated pixel mask, because tiny defects are averaged away by the resize.
 `docs/EXPLAINERS.md` explains this and the rest of the design decisions.
-
-![Grad-CAM overlay in the results panel](artifacts/gradcam-panel.png)
 
 ## Threshold tuning
 
